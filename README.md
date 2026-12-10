@@ -70,7 +70,7 @@ app/
   engine.py      business engine: call plan, recommendations, quantities, alternatives, cross-sell
   call_tools.py  CallSession: the tools the agent uses; every business rule is enforced here
   agent.py       SalesAgent: system prompt + tool loop; unclear-speech and hang-up handling
-  llm.py         provider layer: Gemini (default, free tier), Groq, Ollama
+  llm.py         provider layer: Gemini (default, free tier), Sarvam, Groq, Ollama
   server.py      FastAPI call server + dashboard API
   static/        browser voice call page + dashboard (Web Speech API speech-to-text and text-to-speech)
   scenarios.py   19-scenario harness (simulated retailer + hard checks + LLM judge)
@@ -91,7 +91,7 @@ tests/           offline test suite
 
 ## Configuration
 
-`.env` (see `.env.example`): `LLM_PROVIDER` (gemini | groq | ollama), `GEMINI_API_KEY`, `LLM_MODEL`
+`.env` (see `.env.example`): `LLM_PROVIDER` (gemini | sarvam | groq | ollama), `GEMINI_API_KEY`, `LLM_MODEL`
 (default `gemini-3.5-flash-lite`), and `SIM_MODEL` / `JUDGE_MODEL` for the test harness.
 
 ## Known limitations (prototype)

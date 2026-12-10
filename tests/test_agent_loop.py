@@ -275,3 +275,16 @@ def test_agent_never_stays_silent(conn):
     turn = openai_agent(conn, fake).respond("Parachute hai?")
     assert turn.reply == "Ji, Parachute 500 ml stock mein hai."
     assert "System instruction" in fake.requests[2]["messages"][-1]["content"]
+
+
+def test_sarvam_provider_is_configured(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    conv = OpenAIStyleConversation(["hi"], None, model="sarvam-105b", provider="sarvam")
+    assert "api.sarvam.ai" in str(conv.client.base_url)
+    assert conv.client.default_headers["api-subscription-key"] == "test-key"
+
+
+def test_private_thinking_is_never_spoken(conn):
+    fake = FakeModel([reply(text("<think>retailer wants oil, check stock</think>Namaste ji!"))])
+    turn = model_agent(conn, fake).respond("Hello?")
+    assert turn.reply == "Namaste ji!"

@@ -29,12 +29,13 @@ def _load_env_file(path: Path = ENV_PATH) -> None:
 _load_env_file()
 
 # ---------- which language model to use ----------
-# LLM_PROVIDER: gemini (default, free tier), groq, or ollama (local).
+# LLM_PROVIDER: gemini (default, free tier), sarvam, groq, or ollama (local).
 LLM_PROVIDER = os.environ.get("LLM_PROVIDER") or "gemini"
 
 DEFAULT_MODELS = {
     "gemini": "gemini-3.5-flash-lite",   # fastest usable free model (~1-2 s per reply, Dec 2026)
     "groq": "openai/gpt-oss-120b",
+    "sarvam": "sarvam-105b",
     "ollama": "qwen3:8b",
 }
 # The agent's model, and optional separate models for the test harness roles.

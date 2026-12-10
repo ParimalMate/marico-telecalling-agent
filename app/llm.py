@@ -31,6 +31,8 @@ OPENAI_STYLE_PROVIDERS = {
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY"),
     "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
     "ollama": ("http://localhost:11434/v1", None),
+    # Sarvam AI (Indian-language models). SARVAM_BASE_URL can switch to the v2 (beta) endpoint.
+    "sarvam": (os.environ.get("SARVAM_BASE_URL", "https://api.sarvam.ai/v1"), "SARVAM_API_KEY"),
 }
 
 
@@ -88,7 +90,9 @@ class OpenAIStyleConversation:
             if not key:
                 raise LLMSetupError(f"{key_var} is not set. Put it in the project's .env file.")
             # The SDK retries brief server errors; per-minute rate limits are handled in _call_with_wait.
-            client = OpenAI(base_url=base_url, api_key=key, max_retries=3, timeout=120)
+            # Sarvam's own key header is sent too, alongside the standard Bearer token.
+            headers = {"api-subscription-key": key} if provider == "sarvam" else None
+            client = OpenAI(base_url=base_url, api_key=key, max_retries=3, timeout=120, default_headers=headers)
         self.client, self.model, self.provider = client, model, provider
         self.tools = to_openai_tools(tools) if tools else None
         self.messages: list[dict] = []
@@ -141,7 +145,9 @@ class OpenAIStyleConversation:
         u = response.usage
         usage = Usage(getattr(u, "prompt_tokens", 0) or 0, getattr(u, "completion_tokens", 0) or 0) if u else Usage()
         refused = choice.finish_reason == "content_filter" and not calls and not msg.content
-        return LLMReply(text=(msg.content or "").strip(), tool_calls=calls, refused=refused, usage=usage)
+        # Some reasoning models put their private thinking inside the text; the retailer must never hear it.
+        spoken = re.sub(r"<think>.*?(</think>|$)", "", msg.content or "", flags=re.S).strip()
+        return LLMReply(text=spoken, tool_calls=calls, refused=refused, usage=usage)
 
 
 def _call_with_wait(create, attempts: int = 6, **kwargs):
@@ -194,10 +200,13 @@ def main():
     try:
         if config.LLM_PROVIDER in OPENAI_STYLE_PROVIDERS:
             conv = new_conversation([])
-            ids = sorted(m.id for m in conv.client.models.list())
-            print(f"Models available to your key ({len(ids)}):")
-            for i in ids:
-                print(f"   {i}")
+            try:
+                ids = sorted(m.id for m in conv.client.models.list())
+                print(f"Models available to your key ({len(ids)}):")
+                for i in ids:
+                    print(f"   {i}")
+            except Exception:  # noqa: BLE001 - not every provider lists its models
+                print("(This provider doesn't list its models; trying a request.)")
         conv = new_conversation(["Reply in at most five words."])
         conv.add_user("Say namaste in Hindi.")
         reply = conv.generate()
