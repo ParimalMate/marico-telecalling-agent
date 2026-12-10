@@ -13,6 +13,8 @@ or acting on unclear speech. So a model mistake cannot turn into a wrong order.
 
 ## Quick start (about 5 minutes)
 
+Requires **Python 3.10 or newer** (tested on 3.14) and Google Chrome for the voice page.
+
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
