@@ -89,7 +89,9 @@ tests/           offline test suite
 - **C. Business logic:** [docs/BUSINESS_LOGIC.md](docs/BUSINESS_LOGIC.md)
 - **D. Business impact assessment:** [docs/IMPACT.md](docs/IMPACT.md)
 - **E. Future roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md)
-- **Presentation:** [docs/Marico_AI_Telecalling_Agent.pptx](docs/Marico_AI_Telecalling_Agent.pptx)
+- **Solution Presentation (5 slides: architecture, tech stack, key integrations):** [docs/Solution_Presentation.pptx](docs/Solution_Presentation.pptx)
+- **Scalability Approach (3 slides: pilot → 5 lakh retailers across geographies and languages):** [docs/Scalability_Approach.pptx](docs/Scalability_Approach.pptx)
+- **Extended deck (12 slides):** [docs/Marico_AI_Telecalling_Agent.pptx](docs/Marico_AI_Telecalling_Agent.pptx)
 
 ## Configuration
 
