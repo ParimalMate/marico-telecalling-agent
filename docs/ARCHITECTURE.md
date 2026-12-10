@@ -55,7 +55,7 @@ These are deterministic and validated; each one either acts or refuses with a re
 There is **no discount tool**.
 
 ## Testing
-- **97 offline tests** (pytest; no network): data layer, engine, every tool rule, agent loop, the call server.
+- **96 offline tests** (pytest; no network): data layer, engine, every tool rule, agent loop, the call server.
 - **19-scenario harness** (`app/scenarios.py`). For every Marico scenario CS01–CS19, a simulated retailer (an LLM playing a persona) talks to the agent. Checks in code verify the database state and tool events, and an LLM judge scores the conversation.
   - Latest clean run: 18/19. The one failure, CS09, was fixed and re-run, so 19/19.
 - **Live self-test** (`app/live_check.py`): 16 scripted calls through the real HTTP server, 16/16 passing.

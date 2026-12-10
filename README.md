@@ -57,7 +57,7 @@ There is also a terminal chat: `.venv/bin/python -m app.chat R003`.
 
 | Suite | What | Result |
 |---|---|---|
-| `pytest` | 97 offline tests: data layer, engine maths, every tool rule, agent loop, call server, scenario checks (no API key needed) | all pass |
+| `pytest` | 96 offline tests: data layer, engine maths, every tool rule, agent loop, call server, scenario checks (no API key needed) | all pass |
 | `python -m app.scenarios` | All 19 Marico call scenarios: a simulated retailer (LLM) talks to the agent, then **hard checks on the database** plus an **LLM judge** | 18/19 on a clean full run; CS09 fixed, then passed ([report](docs/test_results/scenarios_full_run.md)) |
 | `python -m app.live_check` | 16 scripted calls through the HTTP call server, checked in code | 16/16 ([report](docs/test_results/live_check_16_cases.md)) |
 
