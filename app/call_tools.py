@@ -20,6 +20,7 @@ Rules enforced here (scenario IDs from the Call_Scenarios sheet):
 import datetime
 import inspect
 import json
+import re
 import uuid
 
 from app import engine
@@ -32,6 +33,31 @@ OUTCOMES = ["ORDER_PLACED", "CALLBACK", "NO_ORDER", "ESCALATED", "WRONG_PERSON",
 ESCALATION_REASONS = ["asked_for_human", "complaint", "discount_request", "repeated_misunderstanding",
                       "out_of_scope", "other"]
 INSIGHT_KINDS = ["competitor_activity", "unmet_demand", "other"]
+
+
+# Words that mean "yes / go ahead" in the languages our retailers speak. An order is only
+# confirmed when the retailer's own last words contain one of these.
+YES_WORDS = {
+    # Hindi / Hinglish / English (Latin script)
+    "haan", "han", "ha", "haa", "haanji", "hanji", "yes", "yeah", "yep", "ya", "ok", "okay", "okk", "okey", "theek",
+    "thik", "sahi", "confirm", "confirmed", "done", "sure", "pakka", "chalega", "chalo", "bhej", "bhejo", "bhejiye",
+    "bhejdo", "bhijwa", "bhijwao", "daal", "daalo", "dal", "laga", "lagao", "lagado", "accha", "achha", "acha",
+    "right", "correct", "proceed", "go",
+    # Marathi, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Odia (Latin script)
+    "ho", "hoy", "hau", "barobar", "pathva", "pathvun", "mokalo", "moklo", "haanji", "hyan", "hya", "thik", "pathao",
+    "sari", "seri", "aamaa", "aama", "aamam", "anuppunga", "anuppu", "avunu", "sare", "pampandi", "haudu", "howdu",
+    "kalisi", "athe", "sheri", "shari", "ayakku", "ayakkoo", "hain", "pathantu",
+    # Devanagari (Hindi, Marathi)
+    "हाँ", "हां", "हा", "हाँजी", "ठीक", "ओके", "सही", "भेज", "भेजो", "भेजिए", "भेजदो", "पक्का", "चलेगा", "हो",
+    "कन्फर्म", "डाल", "डालो", "पाठवा", "बरोबर",
+    # other scripts
+    "હા", "બરાબર", "হ্যাঁ", "ঠিক", "சரி", "ஆமா", "ஆமாம்", "అవును", "సరే", "ಹೌದು", "ಸರಿ", "ശരി", "അതെ", "ହଁ", "ଠିକ",
+}
+
+
+def is_clear_yes(words: str) -> bool:
+    tokens = re.split(r"[\s,.!?।|\"'()\-]+", words.lower())
+    return any(t in YES_WORDS for t in tokens)
 
 
 def _now() -> str:
@@ -256,6 +282,11 @@ class CallSession:
             return refuse("The retailer has not heard the read-back yet. Read every line and the total to them "
                           "now and wait for their yes; call confirm_order on your next turn. If they have hung up, "
                           "do not confirm: schedule a callback instead.")
+        # Their actual last words (from the call transcript) must contain a yes, not just "that's all".
+        said = next((t["text"] for t in reversed(self.transcript) if t["speaker"] == "retailer"), retailer_words)
+        if not is_clear_yes(said):
+            return refuse(f"\"{said[:80]}\" is not a clear yes to the order. Ask them plainly whether to confirm "
+                          "this order (e.g. \"Order confirm kar doon? Haan ya na?\") and wait for their answer.")
         # Re-check stock at the moment of confirmation.
         for sku, qty in self.lines.items():
             if qty > engine.stock_for(self.conn, self.retailer_id, sku):

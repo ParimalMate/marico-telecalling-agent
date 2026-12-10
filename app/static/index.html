@@ -46,6 +46,57 @@
   .kpi .v { font-size:26px; font-weight:700; } .kpi .l { color:var(--muted); font-size:13px; }
   .hidden { display:none; }
   .small { font-size:12px; color:var(--muted); }
+  /* ---- dashboard ---- */
+  .dash-head { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:16px; gap:12px; flex-wrap:wrap; }
+  .dash-title { font-size:22px; font-weight:700; }
+  .kpis { grid-template-columns: repeat(6, 1fr); }
+  .kpi { position:relative; overflow:hidden; }
+  .kpi .ic { position:absolute; right:12px; top:10px; font-size:22px; opacity:.35; }
+  .kpi .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .dash-grid { display:grid; grid-template-columns: 1.7fr 1fr; gap:20px; align-items:start; }
+  .section-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px; }
+  .section-head h3, .block-title { margin:0; font-size:17px; }
+  .block-title { margin:26px 0 12px; }
+  .count { background:var(--brand); color:#fff; border-radius:20px; padding:1px 9px; font-size:12px; vertical-align:middle; }
+  #orderSearch { width:260px; flex:none; }
+  .order { background:#fff; border:1px solid var(--line); border-left:5px solid var(--ok); border-radius:10px; margin-bottom:14px; overflow:hidden; }
+  .order-top { display:flex; justify-content:space-between; gap:12px; padding:14px 16px 10px; }
+  .order-shop { font-size:17px; font-weight:700; }
+  .order-meta { font-size:12.5px; color:var(--muted); margin-top:3px; }
+  .order-total { text-align:right; }
+  .order-total .amt { font-size:24px; font-weight:800; color:var(--ink); }
+  .badge { display:inline-block; padding:2px 9px; border-radius:20px; font-size:11.5px; font-weight:700; letter-spacing:.02em; }
+  .b-ok { background:#e5f5ea; color:var(--ok); }
+  .order table { margin:0; }
+  .order th { background:#f8f9fb; padding:7px 16px; }
+  .order td { padding:8px 16px; }
+  .order td.num, .order th.num { text-align:right; white-space:nowrap; }
+  .order tr.tot td { font-weight:700; border-bottom:none; background:#f8f9fb; }
+  .chip { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; background:#eef1f6; color:#4a5263; margin-left:6px; }
+  .order-foot { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 16px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .quote { font-size:13.5px; } .quote b { color:var(--ok); }
+  .linkbtn { background:none; border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; font-size:12.5px; color:var(--brand); }
+  .linkbtn:hover { background:#eef4ff; }
+  .expand { padding:12px 16px; background:#fafbfc; border-top:1px dashed var(--line); }
+  .tline { margin:4px 0; font-size:13.5px; line-height:1.4; }
+  .tline .sp { display:inline-block; min-width:62px; font-weight:700; color:var(--muted); font-size:12px; }
+  .tline.agent .sp { color:var(--brand); }
+  .tline.sys { color:var(--muted); font-style:italic; }
+  .side { margin-bottom:16px; }
+  .bar-row { display:grid; grid-template-columns: 120px 1fr 46px; gap:8px; align-items:center; margin:7px 0; font-size:13px; }
+  .bar { height:10px; border-radius:6px; background:#eef1f6; overflow:hidden; }
+  .bar > span { display:block; height:100%; border-radius:6px; }
+  .follow-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:16px; }
+  .follow { border-top:4px solid var(--muted); }
+  .follow.cb { border-top-color:#0b5ed7; } .follow.cp { border-top-color:#b26a00; }
+  .follow.es { border-top-color:#7b3fbf; } .follow.dn { border-top-color:var(--bad); }
+  .fitem { padding:8px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .fitem:last-child { border-bottom:none; }
+  .fitem .who { font-weight:700; } .fitem .when { color:var(--brand); font-weight:600; }
+  .empty { color:var(--muted); font-size:13px; padding:6px 0; }
+  .empty-big { text-align:center; padding:36px 16px; color:var(--muted); background:#fff; border:1px dashed var(--line); border-radius:10px; }
+  .oc { display:inline-block; padding:2px 9px; border-radius:20px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } .dash-grid { grid-template-columns: 1fr; } .follow-grid { grid-template-columns: repeat(2, 1fr); } }
   pre { background:#0d1b3d; color:#dfe6ff; padding:12px; border-radius:8px; font-size:12px; overflow:auto; max-height:260px; }
 </style>
 </head>
@@ -116,16 +167,46 @@
 </main>
 
 <main id="dashView" class="hidden">
+  <div class="dash-head">
+    <div>
+      <div class="dash-title">Sales dashboard</div>
+      <div class="small">Everything Asha's calls have produced. Updated <span id="dUpdated">-</span></div>
+    </div>
+    <div class="row">
+      <label class="small"><input type="checkbox" id="autoRefresh" checked> auto-refresh</label>
+      <button class="btn ghost" onclick="loadDashboard()">&#8635; Refresh</button>
+    </div>
+  </div>
+
   <div class="kpis" id="kpis"></div>
-  <div class="grid">
-    <div class="card"><h2>Orders (structured records sent to distributor)</h2><div id="dOrders"></div></div>
-    <div class="card"><h2>Call outcomes</h2><div id="dOutcomes"></div></div>
+
+  <div class="dash-grid">
+    <section>
+      <div class="section-head">
+        <h3>Confirmed orders <span class="count" id="ordersCount"></span></h3>
+        <input type="text" id="orderSearch" placeholder="Search shop, product or order ID" oninput="renderOrders()">
+      </div>
+      <div class="small" style="margin:-4px 0 12px">Each order is a structured record ready for the distributor's system. Every one was read back to the retailer and confirmed in their own words.</div>
+      <div id="dOrders"></div>
+    </section>
+
+    <aside>
+      <div class="card side"><h2>Call outcomes</h2><div id="dOutcomes"></div></div>
+      <div class="card side"><h2>Top products ordered</h2><div id="dTop"></div></div>
+      <div class="card side"><h2>Market insights</h2><div id="dInsights"></div></div>
+    </aside>
   </div>
-  <div class="grid" style="margin-top:20px">
-    <div class="card"><h2>Callbacks &middot; Complaints &middot; Escalations</h2><div id="dFollow"></div></div>
-    <div class="card"><h2>Market insights &middot; Do-not-call</h2><div id="dInsights"></div></div>
+
+  <h3 class="block-title">Follow-ups for the sales team</h3>
+  <div class="follow-grid">
+    <div class="card follow cb"><h2>&#128222; Callbacks to make</h2><div id="dCallbacks"></div></div>
+    <div class="card follow cp"><h2>&#9888; Complaints</h2><div id="dComplaints"></div></div>
+    <div class="card follow es"><h2>&#128100; Escalated to a sales rep</h2><div id="dEscalations"></div></div>
+    <div class="card follow dn"><h2>&#128683; Do not call</h2><div id="dDnc"></div></div>
   </div>
-  <div class="card" style="margin-top:20px"><h2>Recent calls</h2><div id="dCalls"></div></div>
+
+  <h3 class="block-title">All calls</h3>
+  <div class="card" id="dCalls"></div>
 </main>
 
 <script>
@@ -275,35 +356,131 @@ function stopMic() { if (rec && listening) { try { rec.stop(); } catch (_) {} } 
 function toggleMic() { listening ? stopMic() : startMic(); }
 
 // --- dashboard ---
-function table(rows, cols) {
-  if (!rows.length) return '<div class="small">None yet.</div>';
-  return `<table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>` +
-    rows.map(r => `<tr>${cols.map(c => `<td>${c[1](r)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+const OUTCOMES = {
+  ORDER_PLACED: ['Order placed', '#1a7f37', '#e5f5ea'], CALLBACK: ['Callback booked', '#0b5ed7', '#e7f0ff'],
+  NO_ORDER: ['No order', '#5b6675', '#eef1f6'], ESCALATED: ['Sent to sales rep', '#7b3fbf', '#f1e9fb'],
+  WRONG_PERSON: ['Wrong person', '#b26a00', '#fff4e0'], DO_NOT_CALL: ['Do not call', '#c62828', '#fdecec'],
+};
+const REASONS = { asked_for_human: 'Asked for a person', complaint: 'Complaint', discount_request: 'Wanted a discount',
+  repeated_misunderstanding: 'Could not understand', other: 'Other' };
+const INSIGHTS = { competitor_activity: 'Competitor activity', unmet_demand: 'Unmet demand', other: 'Note' };
+let dash = null, openRows = new Set(), refreshTimer = null;
+
+const oc = o => { const [l, c, b] = OUTCOMES[o] || [o, '#5b6675', '#eef1f6']; return `<span class="oc" style="color:${c};background:${b}">${l}</span>`; };
+const when = iso => { if (!iso) return ''; const d = new Date(iso);
+  return d.toLocaleString('en-IN', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}); };
+const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000;
+  return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + ' h ago' : when(iso); };
+const shop = r => `<span class="who">${esc(r.retailer_name)}</span> <span class="small">${esc(r.city || '')}</span>`;
+const empty = t => `<div class="empty">${t}</div>`;
+const duration = (a, b) => { const s = Math.round((new Date(b) - new Date(a)) / 1000); return s > 0 ? (s >= 60 ? Math.floor(s / 60) + 'm ' : '') + (s % 60) + 's' : ''; };
+
+function transcriptHtml(lines) {
+  if (!lines || !lines.length) return empty('No transcript.');
+  return lines.map(l => {
+    if (/^\(The retailer has hung up/.test(l.text)) return `<div class="tline sys">&#128245; Retailer hung up</div>`;
+    const tools = (l.tools && l.tools.length) ? ` <span class="small">[${l.tools.map(esc).join(', ')}]</span>` : '';
+    return `<div class="tline ${l.speaker}"><span class="sp">${l.speaker === 'agent' ? 'Asha' : 'Retailer'}</span>${esc(l.text)}${tools}</div>`;
+  }).join('');
 }
+function toggle(id) { openRows.has(id) ? openRows.delete(id) : openRows.add(id); renderOrders(); renderCalls(); }
+
+function renderOrders() {
+  if (!dash) return;
+  const q = $('orderSearch').value.trim().toLowerCase();
+  const list = dash.orders.filter(o => !q || [o.retailer_name, o.city, o.order_id, ...o.lines.map(l => l.product)]
+    .join(' ').toLowerCase().includes(q));
+  $('ordersCount').textContent = dash.kpis.orders;
+  if (!dash.orders.length) { $('dOrders').innerHTML = `<div class="empty-big">&#128722; No confirmed orders yet.<br>Make a call on the <b>Live call</b> tab, and orders appear here the moment the retailer says yes.</div>`; return; }
+  if (!list.length) { $('dOrders').innerHTML = `<div class="empty-big">No orders match "${esc(q)}".</div>`; return; }
+  $('dOrders').innerHTML = list.map(o => {
+    const rows = o.lines.map(l => `<tr><td>${esc(l.product)}${l.brand ? `<span class="chip">${esc(l.brand)}</span>` : ''}</td>
+      <td class="num">${l.quantity} pcs</td><td class="num">${inr(l.unit_price_inr)}</td><td class="num">${inr(l.line_value_inr)}</td></tr>`).join('');
+    const tId = 't-' + o.order_id, jId = 'j-' + o.order_id;
+    return `<div class="order">
+      <div class="order-top">
+        <div><div class="order-shop">${esc(o.retailer_name)}</div>
+          <div class="order-meta">${esc(o.city)}, ${esc(o.state)} &middot; ${esc(o.language)} &middot; Distributor ${esc(o.distributor_id)}</div>
+          <div class="order-meta">Order <b>${esc(o.order_id)}</b> &middot; ${when(o.created_at)} (${ago(o.created_at)})</div></div>
+        <div class="order-total"><div class="amt">${inr(o.order_value_inr)}</div>
+          <div class="order-meta">${o.lines.length} product${o.lines.length > 1 ? 's' : ''} &middot; ${o.pieces} pieces</div>
+          <span class="badge b-ok">&#10003; CONFIRMED</span></div>
+      </div>
+      <table><thead><tr><th>Product</th><th class="num">Quantity</th><th class="num">Price / piece</th><th class="num">Amount</th></tr></thead>
+        <tbody>${rows}<tr class="tot"><td colspan="3">Total (distributor billing price)</td><td class="num">${inr(o.order_value_inr)}</td></tr></tbody></table>
+      <div class="order-foot">
+        <div class="quote">&#128483; Retailer confirmed: <b>"${esc(o.confirmation_quote)}"</b></div>
+        <div class="row"><button class="linkbtn" onclick="toggle('${tId}')">${openRows.has(tId) ? 'Hide' : 'Show'} call conversation</button>
+          <button class="linkbtn" onclick="toggle('${jId}')">${openRows.has(jId) ? 'Hide' : 'Show'} order record</button></div>
+      </div>
+      ${openRows.has(tId) ? `<div class="expand">${transcriptHtml(o.transcript)}</div>` : ''}
+      ${openRows.has(jId) ? `<div class="expand"><div class="small" style="margin-bottom:6px">The structured record a distributor's system would receive:</div><pre>${esc(JSON.stringify(o.record, null, 2))}</pre></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function bars(items, color) {
+  const max = Math.max(1, ...items.map(i => i.v));
+  return items.map(i => `<div class="bar-row"><div>${i.label}</div>
+    <div class="bar"><span style="width:${(100 * i.v / max).toFixed(0)}%;background:${i.color || color}"></span></div>
+    <div style="text-align:right">${i.text ?? i.v}</div></div>`).join('');
+}
+
+function renderCalls() {
+  if (!dash) return;
+  if (!dash.calls.length) { $('dCalls').innerHTML = empty('No calls yet.'); return; }
+  $('dCalls').innerHTML = `<table><thead><tr><th>When</th><th>Shop</th><th>Outcome</th><th>What happened</th><th>Length</th><th></th></tr></thead><tbody>` +
+    dash.calls.map(c => {
+      const id = 'c-' + c.call_id;
+      return `<tr><td style="white-space:nowrap">${when(c.ended_at)}</td><td>${shop(c)}</td><td>${oc(c.outcome)}</td>
+        <td>${esc(c.summary)}${c.order_id ? ` <span class="small">(${esc(c.order_id)})</span>` : ''}</td>
+        <td style="white-space:nowrap">${duration(c.started_at, c.ended_at)}</td>
+        <td><button class="linkbtn" onclick="toggle('${id}')">${openRows.has(id) ? 'Hide' : 'Transcript'}</button></td></tr>` +
+        (openRows.has(id) ? `<tr><td colspan="6" class="expand">${transcriptHtml(c.transcript)}</td></tr>` : '');
+    }).join('') + '</tbody></table>';
+}
+
 async function loadDashboard() {
-  const d = await api('/dashboard');
-  $('kpis').innerHTML = [['Calls completed', d.kpis.calls], ['Orders confirmed', d.kpis.orders],
-    ['Order value', inr(d.kpis.order_value_inr)], ['Conversion', d.kpis.conversion_pct + '%']]
-    .map(([l, v]) => `<div class="card kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
-  $('dOrders').innerHTML = table(d.orders, [['Order', r => `${r.order_id}<div class="small">${esc(r.created_at)}</div>`],
-    ['Retailer', r => esc(r.retailer_name)],
-    ['Lines', r => r.lines.map(l => `${l.quantity} &times; ${esc(l.product)}`).join('<br>')],
-    ['Value', r => inr(r.order_value_inr)], ['Retailer said', r => `<i>"${esc(r.confirmation_quote)}"</i>`]]);
-  $('dOutcomes').innerHTML = table(Object.entries(d.outcomes).map(([k, v]) => ({k, v})),
-    [['Outcome', r => r.k], ['Calls', r => r.v]]);
-  $('dFollow').innerHTML =
-    '<b>Callbacks</b>' + table(d.callbacks, [['Retailer', r => r.retailer_id], ['When', r => esc(r.requested_time)], ['Why', r => esc(r.reason)]]) +
-    '<br><b>Complaints</b>' + table(d.complaints, [['Retailer', r => r.retailer_id], ['Summary', r => esc(r.summary)]]) +
-    '<br><b>Escalations to a human</b>' + table(d.escalations, [['Retailer', r => r.retailer_id], ['Reason', r => esc(r.reason)], ['Details', r => esc(r.details)]]);
-  $('dInsights').innerHTML = table(d.insights, [['Retailer', r => r.retailer_id], ['Kind', r => esc(r.kind)], ['Details', r => esc(r.details)]]) +
-    '<br><b>Do-not-call requests</b>' + table(d.do_not_call, [['Retailer', r => r.retailer_id], ['Reason', r => esc(r.reason)]]);
-  $('dCalls').innerHTML = table(d.calls, [['Call', r => r.call_id], ['Retailer', r => esc(r.retailer_name)],
-    ['Outcome', r => `<span class="pill">${r.outcome}</span>`], ['Summary', r => esc(r.summary)], ['Ended', r => esc(r.ended_at)]]);
+  try { dash = await api('/dashboard'); } catch (e) { $('dUpdated').textContent = 'failed: ' + e.message; return; }
+  const k = dash.kpis;
+  $('kpis').innerHTML = [
+    ['&#128222;', k.calls, 'Calls made', 'all outcomes'],
+    ['&#128722;', k.orders, 'Orders confirmed', `${k.pieces} pieces in total`],
+    ['&#8377;', inr(k.order_value_inr), 'Order value', 'at distributor price'],
+    ['&#128200;', inr(k.avg_order_value_inr), 'Average order', 'per confirmed order'],
+    ['&#127919;', k.conversion_pct + '%', 'Conversion', 'calls that ended in an order'],
+    ['&#128203;', k.follow_ups, 'Follow-ups', 'callbacks, complaints, escalations'],
+  ].map(([ic, v, l, sub]) => `<div class="card kpi"><div class="ic">${ic}</div><div class="v">${v}</div><div class="l">${l}</div><div class="sub">${sub}</div></div>`).join('');
+
+  renderOrders(); renderCalls();
+
+  const total = Object.values(dash.outcomes).reduce((a, b) => a + b, 0);
+  $('dOutcomes').innerHTML = total ? bars(Object.keys(OUTCOMES).filter(o => dash.outcomes[o]).map(o => ({
+    label: OUTCOMES[o][0], v: dash.outcomes[o], color: OUTCOMES[o][1],
+    text: `${dash.outcomes[o]} <span class="small">(${Math.round(100 * dash.outcomes[o] / total)}%)</span>`,
+  }))) : empty('No calls yet.');
+  $('dTop').innerHTML = dash.top_products.length ? bars(dash.top_products.map(t => ({
+    label: `<span title="${esc(t.product)}">${esc(t.product.replace(/ Coconut Oil/, ''))}</span>`, v: t.value_inr,
+    text: `<span class="small">${t.pieces} pcs</span>`,
+  })), '#0b5ed7') + `<div class="small" style="margin-top:6px">Bar length = order value</div>` : empty('No orders yet.');
+  $('dInsights').innerHTML = dash.insights.length ? dash.insights.map(i => `<div class="fitem"><span class="badge" style="background:#fff4e0;color:#b26a00">${esc(INSIGHTS[i.kind] || i.kind)}</span>
+    ${shop(i)}<div>${esc(i.details)}</div><div class="small">${ago(i.created_at)}</div></div>`).join('') : empty('Competitor schemes and unmet demand that retailers mention show up here.');
+
+  $('dCallbacks').innerHTML = dash.callbacks.length ? dash.callbacks.map(c => `<div class="fitem">${shop(c)}<div class="when">&#128339; ${esc(c.requested_time)}</div><div>${esc(c.reason)}</div></div>`).join('') : empty('None');
+  $('dComplaints').innerHTML = dash.complaints.length ? dash.complaints.map(c => `<div class="fitem">${shop(c)}<div>${esc(c.summary)}</div><div class="small">${ago(c.created_at)}</div></div>`).join('') : empty('None');
+  $('dEscalations').innerHTML = dash.escalations.length ? dash.escalations.map(e => `<div class="fitem">${shop(e)} <span class="badge" style="background:#f1e9fb;color:#7b3fbf">${esc(REASONS[e.reason] || e.reason)}</span><div>${esc(e.details)}</div><div class="small">${ago(e.created_at)}</div></div>`).join('') : empty('None');
+  $('dDnc').innerHTML = dash.do_not_call.length ? dash.do_not_call.map(n => `<div class="fitem">${shop(n)}<div>${esc(n.reason)}</div><div class="small">Will never be called again &middot; ${ago(n.created_at)}</div></div>`).join('') : empty('None');
+  $('dUpdated').textContent = new Date().toLocaleTimeString('en-IN', {hour: 'numeric', minute: '2-digit', second: '2-digit'});
 }
+
 function showTab(t) {
   $('callView').classList.toggle('hidden', t !== 'call'); $('dashView').classList.toggle('hidden', t !== 'dash');
   $('tabCall').classList.toggle('active', t === 'call'); $('tabDash').classList.toggle('active', t === 'dash');
-  if (t === 'dash') loadDashboard();
+  clearInterval(refreshTimer);
+  if (t === 'dash') {
+    loadDashboard();
+    refreshTimer = setInterval(() => { if ($('autoRefresh').checked) loadDashboard(); }, 10000);
+  }
 }
 
 speechSynthesis && speechSynthesis.getVoices();

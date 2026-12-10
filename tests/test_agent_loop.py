@@ -296,3 +296,13 @@ def test_only_the_final_answer_is_spoken_not_the_narration(conn):
         reply(text("Namaste ji, Asha bol rahi hoon Marico se.")),
     ])
     assert model_agent(conn, fake).respond("Haan ji").reply == "Namaste ji, Asha bol rahi hoon Marico se."
+
+
+def test_reply_keeps_what_matters_and_drops_repeats_and_filler():
+    from app.agent import clean_reply
+    assert clean_reply(["10 piece likh liya ji. Ek minute, main check karti hoon.",
+                        "10 piece Parachute 500 ml likh liya ji. Livon Serum bhi chahiye?"]) == \
+        "10 piece Parachute 500 ml likh liya ji. Livon Serum bhi chahiye?"
+    # an apology said before a tool call is not lost
+    assert clean_reply(["Bahut afsos hua ji, maine complaint note kar li hai.", "Dhanyavaad ji."]) == \
+        "Bahut afsos hua ji, maine complaint note kar li hai. Dhanyavaad ji."

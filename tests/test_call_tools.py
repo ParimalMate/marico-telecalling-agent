@@ -310,3 +310,23 @@ def test_confirm_needs_the_retailer_to_hear_the_read_back(call):
     assert not result["ok"] and "not heard the read-back" in result["error"]
     call.new_retailer_turn()                    # now they have heard it and said yes
     assert call.confirm_order("haan")["ok"]
+
+
+def test_order_needs_a_clear_yes_not_just_thats_all(call):
+    """'Bas itna hi' (that's all) is not a yes to the order."""
+    call.set_item("P001", 10, "piece")
+    call.read_back_order()
+    call.new_retailer_turn()
+    call.transcript.append({"speaker": "retailer", "text": "Bas itna hi"})
+    result = call.confirm_order("Bas itna hi")
+    assert not result["ok"] and "not a clear yes" in result["error"]
+    call.transcript.append({"speaker": "retailer", "text": "Haan, bhej do"})
+    assert call.confirm_order("Haan, bhej do")["ok"]
+
+
+def test_clear_yes_in_several_languages():
+    from app.call_tools import is_clear_yes
+    for yes in ("Haan, theek hai, bhej do", "Yes, confirm it", "Sari, anuppunga", "Ho, pathva", "हाँ भेज दो", "ओके"):
+        assert is_clear_yes(yes), yes
+    for no in ("Bas itna hi", "Nahi", "नहीं जी", "aur kuch nahi", "ek minute"):
+        assert not is_clear_yes(no), no

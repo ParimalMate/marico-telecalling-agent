@@ -47,7 +47,7 @@ There is also a terminal chat: `.venv/bin/python -m app.chat R003`.
 | Out of stock → alternatives | `engine.alternatives` within substitute groups, closest price first |
 | Units ("box", "peti") | Refused unless the size in pieces is known; the agent must ask |
 | Ambiguous product ("Parachute small bottle") | `check_stock` lists the sizes and variants; `set_item` refuses until the exact product is confirmed |
-| Read-back and explicit yes | `confirm_order` refuses unless the current order was read back in an *earlier* turn |
+| Read-back and explicit yes | `confirm_order` refuses unless the current order was read back in an *earlier* turn, and the retailer's own last words contain a clear yes ("bas itna hi" is not a yes) |
 | Unclear speech | Low speech-recognition confidence or `[unclear]` → tools refuse to change or confirm; the agent asks to repeat |
 | One cross-sell per call | `offer_cross_sell` works once; never after a complaint |
 | No discounts | There is no discount tool; price requests go to a human |
@@ -61,6 +61,7 @@ There is also a terminal chat: `.venv/bin/python -m app.chat R003`.
 |---|---|---|
 | `pytest` | 99 offline tests: data layer, engine maths, every tool rule, agent loop, call server, scenario checks (no API key needed) | all pass |
 | `python -m app.scenarios` | All 19 Marico call scenarios: a simulated retailer (LLM) talks to the agent, then **hard checks on the database** plus an **LLM judge** | Sarvam: 14/19 on the full run; the 5 misses were test-harness glitches (simulator empty replies, judge output format). After fixing the harness, all 5 passed ([report](docs/test_results/scenarios_sarvam_full_run.md)). Gemini: 18/19, then CS09 fixed ([report](docs/test_results/scenarios_full_run.md)) |
+| `python -m app.live_check hard` | 19 harder situations: price and delivery questions, "dedh darjan", other brands, prompt injection, an angry retailer, asking about other shops, staff answering, silence, Tamil and Marathi calls | 19/19 on Sarvam |
 | `python -m app.live_check` | 16 scripted calls through the HTTP call server, checked in code | 16/16 on Gemini ([report](docs/test_results/live_check_16_cases.md)); 16/16 on Sarvam in 73 s ([report](docs/test_results/live_check_sarvam.md)) |
 
 ## Project structure

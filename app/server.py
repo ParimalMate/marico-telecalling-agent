@@ -119,29 +119,58 @@ def create_app(new_conv=llm.new_conversation, db_path: Path = DB_PATH) -> FastAP
         """What the calls have produced so far: orders, callbacks, complaints, escalations, insights."""
         conn = connect(db_path)
         try:
-            def rows(sql):
-                return [dict(r) for r in conn.execute(sql)]
-            orders = rows("SELECT o.order_id, o.retailer_id, r.retailer_name, o.order_value_inr, o.status, "
+            def rows(sql, args=()):
+                return [dict(r) for r in conn.execute(sql, args)]
+            products = {p["sku_id"]: p for p in rows("SELECT sku_id, brand, category, mrp_inr FROM products")}
+            # Who a record is about: name, city, language, distributor.
+            WHO = "r.retailer_name, r.city, r.state, r.preferred_language AS language, r.distributor_id"
+
+            orders = rows(f"SELECT o.order_id, o.call_id, o.retailer_id, {WHO}, o.order_value_inr, o.status, "
                           "o.confirmation_quote, o.created_at, o.order_json FROM orders o "
                           "JOIN retailers r USING (retailer_id) ORDER BY o.created_at DESC LIMIT 50")
             for o in orders:
-                o["lines"] = json.loads(o.pop("order_json"))["lines"]
-            calls = rows("SELECT c.call_id, c.retailer_id, r.retailer_name, c.outcome, c.summary, c.order_id, "
-                         "c.ended_at FROM call_log c JOIN retailers r USING (retailer_id) "
-                         "ORDER BY c.ended_at DESC LIMIT 50")
+                o["record"] = json.loads(o.pop("order_json"))
+                o["lines"] = [{**line, "brand": products.get(line["sku_id"], {}).get("brand"),
+                               "category": products.get(line["sku_id"], {}).get("category"),
+                               "mrp_inr": products.get(line["sku_id"], {}).get("mrp_inr")}
+                              for line in o["record"]["lines"]]
+                o["pieces"] = sum(line["quantity"] for line in o["lines"])
+
+            calls = rows(f"SELECT c.call_id, c.retailer_id, {WHO}, c.outcome, c.summary, c.order_id, "
+                         "c.started_at, c.ended_at, c.transcript_json FROM call_log c "
+                         "JOIN retailers r USING (retailer_id) ORDER BY c.ended_at DESC LIMIT 50")
+            for c in calls:
+                c["transcript"] = json.loads(c.pop("transcript_json") or "[]")
+            transcripts = {c["call_id"]: c["transcript"] for c in calls}
+            for o in orders:
+                o["transcript"] = transcripts.get(o["call_id"], [])
+
+            # Totals over every call and order, not just the latest 50 shown.
             outcomes = {r["outcome"]: r["n"] for r in rows("SELECT outcome, COUNT(*) n FROM call_log GROUP BY 1")}
             total_calls = sum(outcomes.values())
+            n_orders, value = conn.execute("SELECT COUNT(*), COALESCE(SUM(order_value_inr), 0) FROM orders").fetchone()
+            top = {}
+            for (order_json,) in conn.execute("SELECT order_json FROM orders"):
+                for line in json.loads(order_json)["lines"]:
+                    t = top.setdefault(line["sku_id"], {"product": line["product"], "pieces": 0, "value_inr": 0,
+                                                        "orders": 0})
+                    t["pieces"] += line["quantity"]
+                    t["value_inr"] += line["line_value_inr"]
+                    t["orders"] += 1
+            follow = lambda table: rows(f"SELECT t.*, {WHO} FROM {table} t JOIN retailers r USING (retailer_id) "  # noqa: E731
+                                        "ORDER BY t.created_at DESC LIMIT 50")
+            callbacks, complaints, escalations = follow("callbacks"), follow("complaints"), follow("escalations")
             return {
-                "kpis": {"calls": total_calls, "orders": len(orders),
-                         "order_value_inr": sum(o["order_value_inr"] for o in orders),
+                "kpis": {"calls": total_calls, "orders": n_orders, "order_value_inr": value,
+                         "avg_order_value_inr": round(value / n_orders) if n_orders else 0,
+                         "pieces": sum(t["pieces"] for t in top.values()),
                          "conversion_pct": round(100 * outcomes.get("ORDER_PLACED", 0) / total_calls, 1)
-                         if total_calls else 0.0},
+                         if total_calls else 0.0,
+                         "follow_ups": len(callbacks) + len(complaints) + len(escalations)},
                 "outcomes": outcomes, "orders": orders, "calls": calls,
-                "callbacks": rows("SELECT * FROM callbacks ORDER BY created_at DESC LIMIT 50"),
-                "complaints": rows("SELECT * FROM complaints ORDER BY created_at DESC LIMIT 50"),
-                "escalations": rows("SELECT * FROM escalations ORDER BY created_at DESC LIMIT 50"),
-                "insights": rows("SELECT * FROM insights ORDER BY created_at DESC LIMIT 50"),
-                "do_not_call": rows("SELECT * FROM dnc_requests ORDER BY created_at DESC"),
+                "top_products": sorted(top.values(), key=lambda t: -t["value_inr"])[:8],
+                "callbacks": callbacks, "complaints": complaints, "escalations": escalations,
+                "insights": follow("insights"), "do_not_call": follow("dnc_requests"),
             }
         finally:
             conn.close()

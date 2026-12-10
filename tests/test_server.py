@@ -158,3 +158,17 @@ def test_call_page_and_dashboard(make_client):
     d = client.get("/dashboard").json()
     assert d["kpis"]["orders"] == 1 and d["kpis"]["order_value_inr"] == 1760 and d["kpis"]["conversion_pct"] == 100.0
     assert d["orders"][0]["lines"][0]["sku_id"] == "P001" and d["outcomes"] == {"ORDER_PLACED": 1}
+
+
+def test_dashboard_gives_readable_order_details(make_client):
+    client, _ = make_client(ORDER_CALL)
+    cid = client.post("/calls", json={"retailer_id": "R003"}).json()["call_id"]
+    for text in ("Haan ji", "Parachute 500 ml, 10 piece", "haan bhej do"):
+        client.post(f"/calls/{cid}/say", json={"text": text})
+    d = client.get("/dashboard").json()
+    order = d["orders"][0]
+    assert order["city"] and order["distributor_id"] and order["pieces"] == 10
+    assert order["lines"][0]["brand"] == "Parachute" and order["record"]["order_id"] == order["order_id"]
+    assert order["transcript"] and order["transcript"][0]["text"] == "Haan ji"
+    assert d["kpis"]["avg_order_value_inr"] == 1760 and d["kpis"]["pieces"] == 10
+    assert d["top_products"][0]["product"].startswith("Parachute") and d["calls"][0]["transcript"]

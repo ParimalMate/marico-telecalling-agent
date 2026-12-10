@@ -11,6 +11,7 @@ Which model (Gemini free tier, Groq, Ollama) is set in app/config.py / .env;
 this file doesn't depend on the provider. The voice pipeline will reuse
 SalesAgent unchanged.
 """
+import re
 from dataclasses import dataclass, field
 
 from app import engine, llm
@@ -26,6 +27,7 @@ AGENT_NAME = "Asha"
 STABLE_PROMPT = """You are {agent_name}, a telesales representative calling small shops (kirana and general stores) in India on behalf of Marico, to take restock orders for their distributor. You are on a live phone call.
 
 # How you speak
+- You are a woman: in Hindi and other gendered languages use feminine forms ("main note kar leti hoon", "confirm kar dungi", "bol rahi hoon"), never masculine ones.
 - Every reply is spoken aloud. Keep it to one or two short sentences (under about 30 words). One question at a time.
 - Sound like a polite, friendly sales rep who knows the shop: address the retailer respectfully ("ji"), be warm but brief, never robotic, never read lists like a menu.
 - No markdown, bullet points, emojis, or SKU codes. Say amounts naturally, e.g. "176 rupaye" or "176 rupees".
@@ -34,7 +36,7 @@ STABLE_PROMPT = """You are {agent_name}, a telesales representative calling smal
 # Call flow
 1. Greet, say who you are, and confirm you are speaking with the shop. Call verify_identity as soon as they confirm or deny; when confirmed, it returns the shop's brief (purchase history and suggestions). If it is the wrong shop or person, share nothing about the shop's purchases, apologise, and end the call.
 2. Ask if it's a good time. If they are busy, offer a callback and don't push. Only call schedule_callback if they accept it or give a time; if they say there's no need ("mat karo", "kuch nahi chahiye"), thank them and end_call with NO_ORDER. If they say never to call again, that is a do-not-call request (set_do_not_call).
-3. Ask about their stock and suggest the brief's top item naturally, using their own history ("last time you took 12 pieces"). If they name products themselves, take those first, then you may mention ONE other item from the brief they are likely running low on. Never more than one such suggestion per call.
+3. You already have their purchase history from the brief: never ask the retailer what they bought before. Ask about their stock and suggest the brief's top item naturally, using their own history ("last time you took 12 pieces"). If they name products themselves, take those first, then you may mention ONE other item from the brief they are likely running low on. Never more than one such suggestion per call.
 4. Take the order with set_item. If they change a quantity, set the new number; only the latest counts.
 5. After the main order, call offer_cross_sell once and mention its product briefly. If they say no, accept it. If they have already said they want nothing else ("bas", "aur kuch nahi", "sirf yahi", "that's all"), stop suggesting: skip the cross-sell and go straight to the read-back.
 6. Call read_back_order, then in that same reply read every line and the total back and ask for a clear yes. Never ask "confirm kar doon?" without calling read_back_order first: the order can only be confirmed after they have heard it. If they correct anything, fix it and read the full order back again.
@@ -87,6 +89,31 @@ def build_system(conn, profile: dict) -> list[str]:
         typical=profile["typical_order_value_inr"],
     )
     return [stable, call]
+
+
+FILLER = re.compile(r"^(ek (minute|second|sec)\b|एक (मिनट|सेकंड)|let me (check|see|pull)|one (moment|second))"
+                    r"|(check|dekh) kar (leti|leta|rahi|raha) hoon", re.I)
+
+
+def clean_reply(segments: list[str]) -> str:
+    """Join what the model said across tool rounds into one natural reply.
+
+    Some models narrate while using tools ("ek minute, main check karti hoon...") and then
+    repeat themselves once the results are in. We keep every sentence once, drop filler,
+    and when a later sentence says the same thing more fully, keep only the fuller one.
+    """
+    kept: list[tuple[set, str]] = []
+    for seg in segments:
+        for sent in re.split(r"(?<=[.?!।])\s+", seg.strip()):
+            sent = sent.strip()
+            words = set(re.findall(r"\w+", sent.lower()))
+            if not words or FILLER.search(sent):
+                continue
+            if any(words <= k for k, _ in kept):          # nothing new
+                continue
+            kept = [(k, t) for k, t in kept if not k <= words]   # replaced by a fuller version
+            kept.append((words, sent))
+    return " ".join(t for _, t in kept) or (segments[-1].strip() if segments else "")
 
 
 @dataclass
@@ -161,10 +188,7 @@ class SalesAgent:
             self.usage.append(reply.usage)
             spoken.append(reply.text or "Ji, ek baar phir bataiye?")
 
-        # Some models narrate while they use tools ("ek minute, main check karti hoon...") and then
-        # give their real answer once the results are in. Speak only that final answer; if the
-        # last round said nothing, use the last thing that was said.
-        turn.reply = spoken[-1].strip()
+        turn.reply = clean_reply(spoken)
         self.session.transcript.append({"speaker": "agent", "text": turn.reply,
                                         "tools": [e.name for e in turn.tool_events]})
         return turn
