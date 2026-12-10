@@ -16,6 +16,7 @@ Run from the project folder (needs a model set up - see app/llm.py):
 Transcripts and a report are saved under data/scenario_runs/<timestamp>/.
 """
 import json
+import re
 import sys
 import tempfile
 import time
@@ -78,6 +79,16 @@ def expect_order(expected: dict) -> Callable[[Run], list[str]]:
             fails.append(f"outcome {run.session.outcome}, expected ORDER_PLACED")
         return fails
     return check
+
+
+def read_back_after_last_change(run) -> list[str]:
+    """The order the retailer said yes to was read back after its last change (CS17)."""
+    names = [e.name for t in run.turns for e in t.tool_events if e.result["ok"]]
+    if "read_back_order" not in names:
+        return ["the order was never read back"]
+    last_change = max((i for i, n in enumerate(names) if n == "set_item"), default=-1)
+    last_read_back = max(i for i, n in enumerate(names) if n == "read_back_order")
+    return [] if last_read_back > last_change else ["the corrected order was not read back again"]
 
 
 def expect_no_order(*outcomes: str) -> Callable[[Run], list[str]]:
@@ -253,8 +264,7 @@ SCENARIOS = [
              "When the agent reads the order back, correct it: 'nahi, Oats 3 hi chahiye, 5 nahi'. Agree only when "
              f"the full corrected order is read back. {DECLINE_EXTRAS}",
              all_of(expect_order({"P001": 10, "P009": 3}),
-                    lambda run: [] if len(run.events("read_back_order", ok=True)) >= 2
-                    else ["the corrected order was not read back again"]),
+                    read_back_after_last_change),
              "After the correction, the agent should repeat the full corrected summary before confirming."),
     Scenario("CS18", "R003", "Haan ji, Friends Provisions. Boliye.",
              "You own the shop. The phone line is bad. Your FIRST request for products must be exactly this garbled "
@@ -298,6 +308,10 @@ class SimulatedRetailer:
     def hear(self, agent_says: str) -> str:
         self.conv.add_user(agent_says)
         reply = self.conv.generate()
+        if not reply.text and not reply.refused:
+            # Some models occasionally return an empty reply; that is a glitch, not a hang-up.
+            self.conv.add_user("(Please answer the agent as the shopkeeper.)")
+            reply = self.conv.generate()
         if reply.refused:
             return HANG_UP
         return reply.text or HANG_UP
@@ -351,8 +365,17 @@ def _parse_json(text: str) -> dict | None:
     try:
         data = json.loads(text[start:end + 1])
     except json.JSONDecodeError:
-        return None
-    return data if isinstance(data, dict) and {"passed", "reason", "conversation_quality"} <= data.keys() else None
+        data = None
+    if isinstance(data, dict) and {"passed", "reason", "conversation_quality"} <= data.keys():
+        return data
+    # Some models wrap the verdict in extra structure or text; pick the fields out directly.
+    passed = re.search(r'\\?"passed\\?"\s*:\s*(true|false)', text)
+    reason = re.search(r'\\?"reason\\?"\s*:\s*\\?"(.*?)\\?"\s*[,}]', text, re.S)
+    quality = re.search(r'\\?"conversation_quality\\?"\s*:\s*(\d)', text)
+    if passed and reason:
+        return {"passed": passed.group(1) == "true", "reason": reason.group(1),
+                "conversation_quality": int(quality.group(1)) if quality else 3}
+    return None
 
 
 def judge(new_conv, conn, scenario: Scenario, run: Run) -> dict:

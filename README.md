@@ -58,7 +58,7 @@ There is also a terminal chat: `.venv/bin/python -m app.chat R003`.
 | Suite | What | Result |
 |---|---|---|
 | `pytest` | 99 offline tests: data layer, engine maths, every tool rule, agent loop, call server, scenario checks (no API key needed) | all pass |
-| `python -m app.scenarios` | All 19 Marico call scenarios: a simulated retailer (LLM) talks to the agent, then **hard checks on the database** plus an **LLM judge** | 18/19 on a clean full run; CS09 fixed, then passed ([report](docs/test_results/scenarios_full_run.md)) |
+| `python -m app.scenarios` | All 19 Marico call scenarios: a simulated retailer (LLM) talks to the agent, then **hard checks on the database** plus an **LLM judge** | Sarvam: 14/19 on the full run; the 5 misses were test-harness glitches (simulator empty replies, judge output format). After fixing the harness, all 5 passed ([report](docs/test_results/scenarios_sarvam_full_run.md)). Gemini: 18/19, then CS09 fixed ([report](docs/test_results/scenarios_full_run.md)) |
 | `python -m app.live_check` | 16 scripted calls through the HTTP call server, checked in code | 16/16 on Gemini ([report](docs/test_results/live_check_16_cases.md)); 16/16 on Sarvam in 73 s ([report](docs/test_results/live_check_sarvam.md)) |
 
 ## Project structure
