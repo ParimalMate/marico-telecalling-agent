@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marico AI Telecalling Agent - Live Call</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e3e6ec;
+          --brand:#0b5ed7; --ok:#1a7f37; --bad:#c62828; --warn:#b26a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#0d1b3d; color:#fff; padding:14px 24px; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  header .tabs { margin-left:auto; display:flex; gap:8px; }
+  header .tabs button { background:transparent; color:#cfd8ff; border:1px solid #3a4a7a; padding:6px 14px; border-radius:6px; cursor:pointer; }
+  header .tabs button.active { background:#fff; color:#0d1b3d; }
+  main { padding:20px 24px; }
+  .grid { display:grid; grid-template-columns: 1.4fr 1fr; gap:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .card h2 { font-size:14px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 12px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  select, input[type=text] { padding:8px 10px; border:1px solid var(--line); border-radius:6px; font-size:14px; }
+  input[type=text] { flex:1; min-width:200px; }
+  button.btn { padding:9px 16px; border-radius:6px; border:none; cursor:pointer; font-size:14px; font-weight:600; }
+  .primary { background:var(--brand); color:#fff; } .danger { background:var(--bad); color:#fff; }
+  .ghost { background:#eef1f6; color:var(--ink); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  #mic { width:64px; height:64px; border-radius:50%; font-size:26px; background:var(--brand); color:#fff; border:none; cursor:pointer; }
+  #mic.listening { background:var(--bad); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(198,40,40,.5)} 70%{box-shadow:0 0 0 14px rgba(198,40,40,0)} 100%{box-shadow:0 0 0 0 rgba(198,40,40,0)} }
+  #transcript { height:420px; overflow-y:auto; padding:4px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:80%; padding:10px 12px; border-radius:10px; line-height:1.4; font-size:15px; }
+  .retailer { align-self:flex-end; background:#e7f0ff; }
+  .agent { align-self:flex-start; background:#f1f3f6; }
+  .msg .who { font-size:11px; color:var(--muted); margin-bottom:3px; }
+  .tool { align-self:flex-start; font-family: ui-monospace, Menlo, monospace; font-size:12px; color:var(--muted); padding:0 12px; }
+  .tool.bad { color:var(--bad); }
+  .status { font-size:13px; color:var(--muted); min-height:18px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px; font-weight:600; background:#eef1f6; }
+  .pill.ok { background:#e5f5ea; color:var(--ok); } .pill.bad { background:#fdecec; color:var(--bad); } .pill.warn { background:#fff4e0; color:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; }
+  .total { font-size:20px; font-weight:700; }
+  .kpis { display:grid; grid-template-columns: repeat(4, 1fr); gap:14px; margin-bottom:20px; }
+  .kpi .v { font-size:26px; font-weight:700; } .kpi .l { color:var(--muted); font-size:13px; }
+  .hidden { display:none; }
+  .small { font-size:12px; color:var(--muted); }
+  pre { background:#0d1b3d; color:#dfe6ff; padding:12px; border-radius:8px; font-size:12px; overflow:auto; max-height:260px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Marico AI Telecalling Agent &middot; Asha</h1>
+  <span class="small" id="model" style="color:#9fb0e0"></span>
+  <div class="tabs">
+    <button id="tabCall" class="active" onclick="showTab('call')">Live call</button>
+    <button id="tabDash" onclick="showTab('dash')">Dashboard</button>
+  </div>
+</header>
+
+<main id="callView">
+  <div class="card" style="margin-bottom:20px">
+    <div class="row">
+      <label>Retailer</label>
+      <select id="retailer" style="min-width:320px"></select>
+      <label>Speech language</label>
+      <select id="lang">
+        <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
+        <option value="en-IN">English (en-IN)</option>
+        <option value="mr-IN">Marathi</option><option value="ta-IN">Tamil</option>
+        <option value="te-IN">Telugu</option><option value="gu-IN">Gujarati</option>
+        <option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option>
+        <option value="bn-IN">Bengali</option>
+      </select>
+      <label><input type="checkbox" id="autoListen" checked> hands-free</label>
+      <label><input type="checkbox" id="speakOut" checked> speak replies</label>
+      <button class="btn primary" id="startBtn" onclick="startCall()">&#128222; Call retailer</button>
+      <button class="btn danger" id="hangBtn" onclick="hangUp()" disabled>Hang up</button>
+    </div>
+    <div class="small" style="margin-top:8px">You play the retailer. Press the mic (or type) and answer the phone, e.g. <i>"Haan ji, Friends Provisions. Boliye."</i> Works best in Google Chrome.</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Conversation <span id="callState" class="pill"></span></h2>
+      <div id="transcript"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="mic" title="Speak" onclick="toggleMic()" disabled>&#127908;</button>
+        <input type="text" id="typed" placeholder="...or type what the retailer says and press Enter" disabled
+               onkeydown="if(event.key==='Enter'){sendTyped()}">
+        <button class="btn ghost" id="sendBtn" onclick="sendTyped()" disabled>Send</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:20px">
+        <h2>Retailer</h2>
+        <div id="retailerInfo" class="small">No call yet.</div>
+      </div>
+      <div class="card" style="margin-bottom:20px">
+        <h2>Order (live) <span id="readBack" class="pill"></span></h2>
+        <table><thead><tr><th>Product</th><th>Qty (pcs)</th><th>Price</th><th>Value</th></tr></thead>
+          <tbody id="orderLines"><tr><td colspan="4" class="small">Empty</td></tr></tbody></table>
+        <div style="margin-top:10px">Total: <span class="total" id="orderTotal">&#8377;0</span></div>
+        <div id="orderId" class="small" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <h2>Business rules applied this turn</h2>
+        <div id="tools" class="small">-</div>
+        <div class="small" style="margin-top:8px">Last reply took <b id="latency">-</b></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<main id="dashView" class="hidden">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <div class="card"><h2>Orders (structured records sent to distributor)</h2><div id="dOrders"></div></div>
+    <div class="card"><h2>Call outcomes</h2><div id="dOutcomes"></div></div>
+  </div>
+  <div class="grid" style="margin-top:20px">
+    <div class="card"><h2>Callbacks &middot; Complaints &middot; Escalations</h2><div id="dFollow"></div></div>
+    <div class="card"><h2>Market insights &middot; Do-not-call</h2><div id="dInsights"></div></div>
+  </div>
+  <div class="card" style="margin-top:20px"><h2>Recent calls</h2><div id="dCalls"></div></div>
+</main>
+
+<script>
+const LANGS = {Hindi:'hi-IN', English:'en-IN', Marathi:'mr-IN', Tamil:'ta-IN', Telugu:'te-IN', Gujarati:'gu-IN',
+               Kannada:'kn-IN', Malayalam:'ml-IN', Bengali:'bn-IN', Odia:'or-IN', Assamese:'as-IN'};
+let call = null, busy = false, listening = false, rec = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} :
+    {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || ('HTTP ' + r.status));
+  return data;
+}
+
+async function loadRetailers() {
+  const list = await api('/retailers');
+  $('retailer').innerHTML = list.map(r =>
+    `<option value="${r.retailer_id}" data-lang="${esc(r.language)}" ${r.retailer_id==='R003'?'selected':''}>` +
+    `${r.retailer_id} - ${esc(r.name)}, ${esc(r.city)} (${esc(r.language)})${r.do_not_call ? ' - DO NOT CALL' : ''}</option>`).join('');
+  $('retailer').onchange = () => { const l = LANGS[$('retailer').selectedOptions[0].dataset.lang]; if (l) $('lang').value = l; };
+}
+
+function addMsg(who, text) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.innerHTML = `<div class="who">${who === 'agent' ? 'Asha (AI agent)' : 'Retailer (you)'}</div>${esc(text)}`;
+  $('transcript').appendChild(d); $('transcript').scrollTop = 1e9;
+}
+function addTools(tools) {
+  for (const t of tools || []) {
+    const d = document.createElement('div');
+    d.className = 'tool' + (t.ok ? '' : ' bad');
+    d.textContent = `⚙ ${t.name} ${t.ok ? '✓' : '✗ REFUSED: ' + t.error}`;
+    $('transcript').appendChild(d);
+  }
+  $('tools').innerHTML = (tools && tools.length) ? tools.map(t =>
+    `<div><span class="pill ${t.ok ? 'ok' : 'bad'}">${t.ok ? 'ok' : 'refused'}</span> <b>${esc(t.name)}</b>` +
+    `${t.ok ? '' : ' - ' + esc(t.error)}</div>`).join('') : 'No tools used this turn.';
+  $('transcript').scrollTop = 1e9;
+}
+
+function render(state) {
+  call = state;
+  const lines = state.order.lines;
+  $('orderLines').innerHTML = lines.length ? lines.map(l =>
+    `<tr><td>${esc(l.product)}</td><td>${l.quantity}</td><td>${inr(l.unit_price_inr)}</td><td>${inr(l.line_value_inr)}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="small">Empty</td></tr>';
+  $('orderTotal').textContent = inr(state.order.order_value_inr);
+  $('readBack').className = 'pill ' + (state.order_id ? 'ok' : state.read_back_done ? 'warn' : '');
+  $('readBack').textContent = state.order_id ? 'CONFIRMED' : state.read_back_done ? 'read back - awaiting yes' : (lines.length ? 'draft' : '');
+  $('orderId').textContent = state.order_id ? 'Order ID ' + state.order_id : '';
+  $('callState').className = 'pill ' + (state.ended ? 'ok' : 'warn');
+  $('callState').textContent = state.ended ? 'ENDED: ' + state.outcome : 'IN CALL';
+  const live = !state.ended;
+  $('mic').disabled = !live; $('typed').disabled = !live; $('sendBtn').disabled = !live;
+  $('hangBtn').disabled = !live; $('startBtn').disabled = live;
+  if (!live) stopMic();
+}
+
+async function startCall() {
+  try {
+    $('transcript').innerHTML = ''; $('tools').textContent = '-'; $('status').textContent = 'Dialling...';
+    const s = await api('/calls', {retailer_id: $('retailer').value});
+    $('model').textContent = 'Model: ' + s.model;
+    $('retailerInfo').innerHTML = `<b>${esc(s.retailer_name)}</b> (${s.retailer_id}) &middot; preferred language ${esc(s.language)}<br>Call ${s.call_id}`;
+    render(s);
+    $('status').textContent = 'Ringing... answer the phone (mic or type).';
+    if ($('autoListen').checked) startMic();
+  } catch (e) { $('status').textContent = '⚠ ' + e.message; }
+}
+
+// --- the agent's voice (browser text-to-speech) ---
+function pickVoice(text) {
+  const voices = speechSynthesis.getVoices();
+  const devanagari = /[ऀ-ॿ]/.test(text);
+  const lang = devanagari ? 'hi-IN' : ($('lang').value === 'hi-IN' ? 'en-IN' : $('lang').value);
+  return voices.find(v => v.lang === lang && /Google/.test(v.name)) || voices.find(v => v.lang === lang)
+      || voices.find(v => v.lang.startsWith(lang.slice(0, 2))) || null;
+}
+function speak(text, then) {
+  if (!$('speakOut').checked || !('speechSynthesis' in window)) { then && then(); return; }
+  // No cancel(): if the filler is still playing, the reply queues right after it.
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickVoice(text); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-IN';
+  u.rate = 1.05;
+  u.onend = () => then && then();
+  speechSynthesis.speak(u);
+}
+
+async function send(text, confidence) {
+  if (!call || call.ended || busy || !text.trim()) return;
+  busy = true; stopMic(); addMsg('retailer', text);
+  $('status').textContent = 'Asha is thinking...';
+  const t0 = performance.now();
+  // A real caller never leaves dead air: if the reply is slow, say a short filler.
+  const filler = setTimeout(() => speak('Ji, ek second...'), 2500);
+  try {
+    const r = await api(`/calls/${call.call_id}/say`, {text, confidence});
+    clearTimeout(filler);
+    $('latency').textContent = ((performance.now() - t0) / 1000).toFixed(1) + ' s';
+    addTools(r.tools); addMsg('agent', r.reply); render(r);
+    $('status').textContent = r.ended ? 'Call ended: ' + r.outcome : (confidence && confidence < 0.5 ? 'Low speech confidence - treated as unclear.' : '');
+    speak(r.reply, () => { if (!r.ended && $('autoListen').checked) startMic(); });
+    if (r.ended) loadDashboard();
+  } catch (e) { clearTimeout(filler); $('status').textContent = '⚠ ' + e.message; }
+  busy = false;
+}
+function sendTyped() { const t = $('typed').value; $('typed').value = ''; send(t, null); }
+
+async function hangUp() {
+  if (!call || call.ended) return;
+  stopMic(); speechSynthesis.cancel(); $('status').textContent = 'Hanging up...';
+  try {
+    const r = await api(`/calls/${call.call_id}/hang-up`, {last_words: ''});
+    addTools(r.tools); render(r); $('status').textContent = 'Call ended: ' + r.outcome; loadDashboard();
+  } catch (e) { $('status').textContent = '⚠ ' + e.message; }
+}
+
+// --- the retailer's voice (browser speech recognition) ---
+function startMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { $('status').textContent = 'Speech recognition needs Google Chrome - type instead.'; return; }
+  if (listening || busy || !call || call.ended) return;
+  rec = new SR(); rec.lang = $('lang').value; rec.interimResults = true; rec.maxAlternatives = 1;
+  let finalText = '', conf = null;
+  rec.onresult = e => {
+    let interim = '';
+    for (const res of e.results) {
+      if (res.isFinal) { finalText = res[0].transcript; conf = res[0].confidence; } else interim += res[0].transcript;
+    }
+    $('status').textContent = '🎙 ' + (finalText || interim);
+  };
+  rec.onend = () => {
+    listening = false; $('mic').classList.remove('listening');
+    if (finalText) send(finalText, conf);
+    else if ($('status').textContent.startsWith('🎙')) $('status').textContent = '';
+  };
+  rec.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') $('status').textContent = 'Mic: ' + e.error; };
+  rec.start(); listening = true; $('mic').classList.add('listening');
+  $('status').textContent = '🎙 Listening...';
+}
+function stopMic() { if (rec && listening) { try { rec.stop(); } catch (_) {} } }
+function toggleMic() { listening ? stopMic() : startMic(); }
+
+// --- dashboard ---
+function table(rows, cols) {
+  if (!rows.length) return '<div class="small">None yet.</div>';
+  return `<table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map(r => `<tr>${cols.map(c => `<td>${c[1](r)}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+}
+async function loadDashboard() {
+  const d = await api('/dashboard');
+  $('kpis').innerHTML = [['Calls completed', d.kpis.calls], ['Orders confirmed', d.kpis.orders],
+    ['Order value', inr(d.kpis.order_value_inr)], ['Conversion', d.kpis.conversion_pct + '%']]
+    .map(([l, v]) => `<div class="card kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+  $('dOrders').innerHTML = table(d.orders, [['Order', r => `${r.order_id}<div class="small">${esc(r.created_at)}</div>`],
+    ['Retailer', r => esc(r.retailer_name)],
+    ['Lines', r => r.lines.map(l => `${l.quantity} &times; ${esc(l.product)}`).join('<br>')],
+    ['Value', r => inr(r.order_value_inr)], ['Retailer said', r => `<i>"${esc(r.confirmation_quote)}"</i>`]]);
+  $('dOutcomes').innerHTML = table(Object.entries(d.outcomes).map(([k, v]) => ({k, v})),
+    [['Outcome', r => r.k], ['Calls', r => r.v]]);
+  $('dFollow').innerHTML =
+    '<b>Callbacks</b>' + table(d.callbacks, [['Retailer', r => r.retailer_id], ['When', r => esc(r.requested_time)], ['Why', r => esc(r.reason)]]) +
+    '<br><b>Complaints</b>' + table(d.complaints, [['Retailer', r => r.retailer_id], ['Summary', r => esc(r.summary)]]) +
+    '<br><b>Escalations to a human</b>' + table(d.escalations, [['Retailer', r => r.retailer_id], ['Reason', r => esc(r.reason)], ['Details', r => esc(r.details)]]);
+  $('dInsights').innerHTML = table(d.insights, [['Retailer', r => r.retailer_id], ['Kind', r => esc(r.kind)], ['Details', r => esc(r.details)]]) +
+    '<br><b>Do-not-call requests</b>' + table(d.do_not_call, [['Retailer', r => r.retailer_id], ['Reason', r => esc(r.reason)]]);
+  $('dCalls').innerHTML = table(d.calls, [['Call', r => r.call_id], ['Retailer', r => esc(r.retailer_name)],
+    ['Outcome', r => `<span class="pill">${r.outcome}</span>`], ['Summary', r => esc(r.summary)], ['Ended', r => esc(r.ended_at)]]);
+}
+function showTab(t) {
+  $('callView').classList.toggle('hidden', t !== 'call'); $('dashView').classList.toggle('hidden', t !== 'dash');
+  $('tabCall').classList.toggle('active', t === 'call'); $('tabDash').classList.toggle('active', t === 'dash');
+  if (t === 'dash') loadDashboard();
+}
+
+speechSynthesis && speechSynthesis.getVoices();
+loadRetailers().catch(e => $('status').textContent = '⚠ ' + e.message);
+</script>
+</body>
+</html>

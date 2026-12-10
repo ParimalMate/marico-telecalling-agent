@@ -1,0 +1,10 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+data/marico.db
+data/scenario_runs/
+data/live_checks/
+.DS_Store
+*.pyc
+.vscode/
