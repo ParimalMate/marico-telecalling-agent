@@ -16,7 +16,7 @@ or acting on unclear speech. So a model mistake cannot turn into a wrong order.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env              # then paste a free Gemini key: https://aistudio.google.com/apikey
+cp .env.example .env              # then paste a Sarvam key (https://dashboard.sarvam.ai) or a free Gemini key
 .venv/bin/python -m app.load_data # builds data/marico.db from data/Marico_Synthetic_Data.xlsx
 .venv/bin/uvicorn app.server:app --port 8000
 ```
@@ -57,9 +57,9 @@ There is also a terminal chat: `.venv/bin/python -m app.chat R003`.
 
 | Suite | What | Result |
 |---|---|---|
-| `pytest` | 96 offline tests: data layer, engine maths, every tool rule, agent loop, call server, scenario checks (no API key needed) | all pass |
+| `pytest` | 99 offline tests: data layer, engine maths, every tool rule, agent loop, call server, scenario checks (no API key needed) | all pass |
 | `python -m app.scenarios` | All 19 Marico call scenarios: a simulated retailer (LLM) talks to the agent, then **hard checks on the database** plus an **LLM judge** | 18/19 on a clean full run; CS09 fixed, then passed ([report](docs/test_results/scenarios_full_run.md)) |
-| `python -m app.live_check` | 16 scripted calls through the HTTP call server, checked in code | 16/16 ([report](docs/test_results/live_check_16_cases.md)) |
+| `python -m app.live_check` | 16 scripted calls through the HTTP call server, checked in code | 16/16 on Gemini ([report](docs/test_results/live_check_16_cases.md)); 16/16 on Sarvam in 73 s ([report](docs/test_results/live_check_sarvam.md)) |
 
 ## Project structure
 
@@ -70,7 +70,7 @@ app/
   engine.py      business engine: call plan, recommendations, quantities, alternatives, cross-sell
   call_tools.py  CallSession: the tools the agent uses; every business rule is enforced here
   agent.py       SalesAgent: system prompt + tool loop; unclear-speech and hang-up handling
-  llm.py         provider layer: Gemini (default, free tier), Sarvam, Groq, Ollama
+  llm.py         provider layer: Sarvam (sarvam-105b, default), Gemini, Groq, Ollama
   server.py      FastAPI call server + dashboard API
   static/        browser voice call page + dashboard (Web Speech API speech-to-text and text-to-speech)
   scenarios.py   19-scenario harness (simulated retailer + hard checks + LLM judge)
@@ -91,12 +91,13 @@ tests/           offline test suite
 
 ## Configuration
 
-`.env` (see `.env.example`): `LLM_PROVIDER` (gemini | sarvam | groq | ollama), `GEMINI_API_KEY`, `LLM_MODEL`
-(default `gemini-3.5-flash-lite`), and `SIM_MODEL` / `JUDGE_MODEL` for the test harness.
+`.env` (see `.env.example`): `LLM_PROVIDER` (sarvam | gemini | groq | ollama), `SARVAM_API_KEY` / `GEMINI_API_KEY`, `LLM_MODEL`
+(default `sarvam-105b`; Gemini default `gemini-3.5-flash-lite`), and `SIM_MODEL` / `JUDGE_MODEL` for the test harness.
 
 ## Known limitations (prototype)
 
-- **Latency:** on the free Gemini tier a turn takes 1–5 s, with occasional stalls from rate limits. Production
+- **Latency:** on Sarvam (sarvam-105b) a reply typically takes 1–3 s, with occasional slower turns; the free Gemini tier
+  was slower (1–5 s with rate-limit stalls). Production
   would use streaming speech-to-text, LLM and text-to-speech on a paid tier (see the roadmap).
 - **Voice:** uses the browser's built-in speech recognition and synthesis (Chrome). Production would use
   telephony plus Indic speech models (e.g. Sarvam) and phone-line audio.

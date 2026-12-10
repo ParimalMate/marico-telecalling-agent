@@ -161,7 +161,10 @@ class SalesAgent:
             self.usage.append(reply.usage)
             spoken.append(reply.text or "Ji, ek baar phir bataiye?")
 
-        turn.reply = " ".join(s.strip() for s in spoken)
+        # Some models narrate while they use tools ("ek minute, main check karti hoon...") and then
+        # give their real answer once the results are in. Speak only that final answer; if the
+        # last round said nothing, use the last thing that was said.
+        turn.reply = spoken[-1].strip()
         self.session.transcript.append({"speaker": "agent", "text": turn.reply,
                                         "tools": [e.name for e in turn.tool_events]})
         return turn

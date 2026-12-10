@@ -288,3 +288,11 @@ def test_private_thinking_is_never_spoken(conn):
     fake = FakeModel([reply(text("<think>retailer wants oil, check stock</think>Namaste ji!"))])
     turn = model_agent(conn, fake).respond("Hello?")
     assert turn.reply == "Namaste ji!"
+
+
+def test_only_the_final_answer_is_spoken_not_the_narration(conn):
+    fake = FakeModel([
+        reply(text("Ek minute, main check karti hoon."), tool("t1", "verify_identity", confirmed=True, note="")),
+        reply(text("Namaste ji, Asha bol rahi hoon Marico se.")),
+    ])
+    assert model_agent(conn, fake).respond("Haan ji").reply == "Namaste ji, Asha bol rahi hoon Marico se."

@@ -29,8 +29,8 @@ def _load_env_file(path: Path = ENV_PATH) -> None:
 _load_env_file()
 
 # ---------- which language model to use ----------
-# LLM_PROVIDER: gemini (default, free tier), sarvam, groq, or ollama (local).
-LLM_PROVIDER = os.environ.get("LLM_PROVIDER") or "gemini"
+# LLM_PROVIDER: sarvam (default when a Sarvam key is set), gemini (free tier), groq, or ollama (local).
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER") or ("sarvam" if os.environ.get("SARVAM_API_KEY") else "gemini")
 
 DEFAULT_MODELS = {
     "gemini": "gemini-3.5-flash-lite",   # fastest usable free model (~1-2 s per reply, Dec 2026)

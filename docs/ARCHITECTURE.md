@@ -11,7 +11,7 @@ flowchart LR
     R[Retailer<br/>speaks] -->|audio| STT[Speech-to-text<br/>+ confidence]
     STT -->|text, confidence| S[Call server<br/>FastAPI app/server.py]
     S --> A[Sales agent loop<br/>app/agent.py]
-    A <-->|messages + tool calls| L[LLM<br/>Gemini 3.5 Flash-Lite<br/>provider layer app/llm.py]
+    A <-->|messages + tool calls| L[LLM<br/>Sarvam sarvam-105b<br/>provider layer app/llm.py]
     A -->|tool calls| T[Call tools / rule engine<br/>app/call_tools.py]
     T --> E[Recommendation engine<br/>app/engine.py]
     T --> D[(SQLite<br/>reference + operational tables)]
@@ -29,7 +29,7 @@ flowchart LR
 | **Voice interface** | Browser voice call page at http://127.0.0.1:8000: Chrome Web Speech API for speech-to-text (STT) and speech synthesis for text-to-speech (TTS); hands-free; live order panel; a "business rules applied this turn" panel with refused tools in red | Telephony over SIP from an Indian CPaaS (Exotel / Plivo / Knowlarity), with streaming audio over WebSocket |
 | **Speech-to-text** | Browser STT; its confidence score is passed to the server, and below 0.5 the words count as *unclear* | Sarvam (Saarika) or Google Chirp for 10+ Indian languages and code-mixed speech, streaming |
 | **Text-to-speech** | Browser speech synthesis | Sarvam Bulbul or Google/Azure Indic neural voices, streamed sentence by sentence |
-| **Language model** | Gemini 3.5 Flash-Lite (free tier) with tool calling, behind `app/llm.py` | Same layer; Gemini (default), Groq or a local Ollama model can be swapped by one setting, so each language and task can route to the cheapest model that passes the tests |
+| **Language model** | Sarvam sarvam-105b (Indian-language LLM, ~1–3 s replies) with tool calling, behind `app/llm.py`; Gemini 3.5 Flash-Lite also tested | Same layer; Sarvam (default), Gemini, Groq or a local Ollama model can be swapped by one setting, so each language and task can route to the cheapest model that passes the tests |
 | **Conversation logic** | `app/agent.py`: persona, call flow, rules; tool loop (up to 8 rounds per turn); never silent; hang-up wrap-up turn | The same logic, run as stateless workers |
 | **Rule engine (tools)** | `app/call_tools.py` (see below) | The same, backed by the distributor management system (DMS) / ERP APIs |
 | **Recommendation engine** | `app/engine.py`: call plan, quantity, recommendations, substitutes, cross-sell | Plus a learned demand model, seasonality and schemes |
@@ -55,7 +55,7 @@ These are deterministic and validated; each one either acts or refuses with a re
 There is **no discount tool**.
 
 ## Testing
-- **96 offline tests** (pytest; no network): data layer, engine, every tool rule, agent loop, the call server.
+- **99 offline tests** (pytest; no network): data layer, engine, every tool rule, agent loop, the call server.
 - **19-scenario harness** (`app/scenarios.py`). For every Marico scenario CS01–CS19, a simulated retailer (an LLM playing a persona) talks to the agent. Checks in code verify the database state and tool events, and an LLM judge scores the conversation.
   - Latest clean run: 18/19. The one failure, CS09, was fixed and re-run, so 19/19.
 - **Live self-test** (`app/live_check.py`): 16 scripted calls through the real HTTP server, 16/16 passing.
